@@ -18,18 +18,28 @@ func (repo *DBRepo) PusherAuth(w http.ResponseWriter, r *http.Request) {
 
 	presenceData := pusher.MemberData{
 		UserID: strconv.Itoa(userID),
-		UserInfo: map[string]string {
+		UserInfo: map[string]string{
 			"name": u.FirstName,
-			"id" : strconv.Itoa(userID),
+			"id":   strconv.Itoa(userID),
 		},
 	}
 
 	response, err := app.WsClient.AuthenticatePresenceChannel(params, presenceData)
 	if err != nil {
 		log.Println(err)
-		return 
+		return
 	}
 
 	w.Header().Set("Content-Type", "appllication/json")
 	_, _ = w.Write(response)
+}
+
+func (repo *DBRepo) TestPusher(w http.ResponseWriter, r *http.Request) {
+	data := make(map[string]string)
+	data["message"] = "Hello, world"
+
+	err := repo.App.WsClient.Trigger("public-channel", "test-event", data)
+	if err != nil {
+		log.Println(err)
+	}
 }
