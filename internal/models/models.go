@@ -39,3 +39,42 @@ type Preference struct {
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }
+
+// Host model
+type Host struct {
+	ID        int
+	HostName  string
+	Canonical string
+	URL       string
+	IP        string
+	IPV6      string
+	Location  string
+	OS        string
+	Active    int
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Services model
+type Services struct {
+	ID          int
+	ServiceName string
+	Active      int
+	Icon        string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+// HostServices model
+type HostServices struct {
+	ID             int
+	HostID         int
+	ServiceID      int
+	Active         int
+	Status         string
+	ScheduleUnit   string
+	ScheduleNumber int
+	LastCheck      time.Time
+	CreateAt       time.Time
+	UpdatedAt      time.Time
+}
