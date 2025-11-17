@@ -2,6 +2,11 @@ package handlers
 
 import (
 	"fmt"
+	"log"
+	"net/http"
+	"runtime/debug"
+	"strconv"
+
 	"github.com/CloudyKit/jet/v6"
 	"github.com/go-chi/chi"
 	"github.com/sanket9162/vigilate/internal/config"
@@ -10,15 +15,13 @@ import (
 	"github.com/sanket9162/vigilate/internal/models"
 	"github.com/sanket9162/vigilate/internal/repository"
 	"github.com/sanket9162/vigilate/internal/repository/dbrepo"
-	"log"
-	"net/http"
-	"runtime/debug"
-	"strconv"
 )
 
-//Repo is the repository
-var Repo *DBRepo
-var app *config.AppConfig
+// Repo is the repository
+var (
+	Repo *DBRepo
+	app  *config.AppConfig
+)
 
 // DBRepo is the db repo
 type DBRepo struct {
@@ -131,6 +134,15 @@ func (repo *DBRepo) Host(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		printTemplateError(w, err)
 	}
+}
+
+// PostHost handlers posting of host from
+func (repo *DBRepo) PostHost(w http.ResponseWriter, r *http.Request) {
+	// err := helpers.RenderPage(w, r, "host", nil, nil)
+	//	if err != nil {
+	//		printTemplateError(w, err)
+	//	}
+	w.Write([]byte("Posted form"))
 }
 
 // AllUsers lists all admin users
