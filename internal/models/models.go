@@ -42,17 +42,17 @@ type Preference struct {
 
 // Host model
 type Host struct {
-	ID        int
-	HostName  string
-	Canonical string
-	URL       string
-	IP        string
-	IPV6      string
-	Location  string
-	OS        string
-	Active    int
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID            int
+	HostName      string
+	CanonicalName string
+	URL           string
+	IP            string
+	IPV6          string
+	Location      string
+	OS            string
+	Active        int
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // Services model
