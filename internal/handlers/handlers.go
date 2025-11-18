@@ -131,11 +131,17 @@ func (repo *DBRepo) AllHosts(w http.ResponseWriter, r *http.Request) {
 // Host shows the host add/edit form
 func (repo *DBRepo) Host(w http.ResponseWriter, r *http.Request) {
 	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
-	
+
 	var h models.Host
 
 	if id > 0 {
-		// get the host from the data 
+		// get the host from the data
+		host, err := repo.DB.GetHostByID(id)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+		h = host
 	}
 
 	vars := make(jet.VarMap)
@@ -154,14 +160,13 @@ func (repo *DBRepo) PostHost(w http.ResponseWriter, r *http.Request) {
 	//		printTemplateError(w, err)
 	//	}
 
-
 	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
-	
+
 	var h models.Host
 	var hostID int
 
 	if id > 0 {
-		//get the host from the Database
+		// get the host from the Database
 	} else {
 		h.HostName = r.Form.Get("host_name")
 		h.CanonicalName = r.Form.Get("CanonicalName")
@@ -171,21 +176,20 @@ func (repo *DBRepo) PostHost(w http.ResponseWriter, r *http.Request) {
 		h.Location = r.Form.Get("location")
 		h.OS = r.Form.Get("os")
 		active, _ := strconv.Atoi(r.Form.Get("active"))
-		h.Active = active 
-		
-		newID, err:= repo.DB.InsertHost(h)
+		h.Active = active
+
+		newID, err := repo.DB.InsertHost(h)
 		if err != nil {
 			log.Println(err)
 			helpers.ServerError(w, r, err)
-			return 
+			return
 		}
 		hostID = newID
-	
+
 	}
 
 	repo.App.Session.Put(r.Context(), "flash", "changes saved")
 	http.Redirect(w, r, fmt.Sprintf("/admin/host/%d", hostID), http.StatusSeeOther)
-
 }
 
 // AllUsers lists all admin users
