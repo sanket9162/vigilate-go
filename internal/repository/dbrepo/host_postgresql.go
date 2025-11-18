@@ -78,7 +78,7 @@ func (m *postgresDBRepo) UpdateHost(h models.Host) error {
 
 	stmt := `
 		update hosts set host_name = $1, canonical_name = $2, url = $3, ip = $4, ipv6 = $5,
-		location = $6, os = $7, active = $8, updated_at = $9, where id = $10 
+		location = $6, os = $7, active = $8, updated_at = $9 where id = $10 
 	`
 	_, err := m.DB.ExecContext(ctx, stmt,
 		h.HostName,
