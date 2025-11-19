@@ -53,6 +53,7 @@ type Host struct {
 	Active        int
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	HostServices  []HostServices
 }
 
 // Services model
@@ -77,4 +78,5 @@ type HostServices struct {
 	LastCheck      time.Time
 	CreateAt       time.Time
 	UpdatedAt      time.Time
+	Service        Services
 }
