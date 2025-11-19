@@ -1,8 +1,9 @@
 package handlers
 
 import (
-	"github.com/sanket9162/vigilate/internal/helpers"
 	"net/http"
+
+	"github.com/sanket9162/vigilate/internal/helpers"
 )
 
 // ListEntries lists schedule entries

@@ -11,7 +11,6 @@ import (
 	"github.com/aymerick/douceur/inliner"
 	"github.com/sanket9162/vigilate/internal/channeldata"
 	mail "github.com/xhit/go-simple-mail/v2"
-
 	"jaytaylor.com/html2text"
 )
 
@@ -100,6 +99,7 @@ func (d *Dispatcher) dispatch() {
 
 // processMailQueueJob processes the main queue job (sends email)
 func (w Worker) processMailQueueJob(mailMessage channeldata.MailData) {
+
 	tmpl := "bootstrap.mail.tmpl"
 	if mailMessage.Template != "" {
 		tmpl = mailMessage.Template

@@ -15,19 +15,15 @@ import (
 	"github.com/sanket9162/vigilate/internal/models"
 )
 
-var (
-	app           config.AppConfig
-	repo          *handlers.DBRepo
-	session       *scs.SessionManager
-	preferenceMap map[string]string
-	wsClient      pusher.Client
-)
+var app config.AppConfig
+var repo *handlers.DBRepo
+var session *scs.SessionManager
+var preferenceMap map[string]string
+var wsClient pusher.Client
 
-const (
-	vigilateVersion   = "1.0.0"
-	maxWorkerPoolSize = 5
-	maxJobMaxWorkers  = 5
-)
+const vigilateVersion = "1.0.0"
+const maxWorkerPoolSize = 5
+const maxJobMaxWorkers = 5
 
 func init() {
 	gob.Register(models.User{})

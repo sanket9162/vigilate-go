@@ -18,10 +18,8 @@ import (
 )
 
 // Repo is the repository
-var (
-	Repo *DBRepo
-	app  *config.AppConfig
-)
+var Repo *DBRepo
+var app *config.AppConfig
 
 // DBRepo is the db repo
 type DBRepo struct {
@@ -122,8 +120,8 @@ func (repo *DBRepo) PostSettings(w http.ResponseWriter, r *http.Request) {
 
 // AllHosts displays list of all hosts
 func (repo *DBRepo) AllHosts(w http.ResponseWriter, r *http.Request) {
-	// get all hosts from Database
-	hosts, err := repo.DB.AllHost()
+	// get all hosts from database
+	hosts, err := repo.DB.AllHosts()
 	if err != nil {
 		log.Println(err)
 		return
@@ -132,6 +130,7 @@ func (repo *DBRepo) AllHosts(w http.ResponseWriter, r *http.Request) {
 	// send data to template
 	vars := make(jet.VarMap)
 	vars.Set("hosts", hosts)
+
 	err = helpers.RenderPage(w, r, "hosts", vars, nil)
 	if err != nil {
 		printTemplateError(w, err)
@@ -145,7 +144,7 @@ func (repo *DBRepo) Host(w http.ResponseWriter, r *http.Request) {
 	var h models.Host
 
 	if id > 0 {
-		// get the host from the data
+		// get the host from the database
 		host, err := repo.DB.GetHostByID(id)
 		if err != nil {
 			log.Println(err)
@@ -163,19 +162,14 @@ func (repo *DBRepo) Host(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// PostHost handlers posting of host from
+// PostHost handles posting of host form
 func (repo *DBRepo) PostHost(w http.ResponseWriter, r *http.Request) {
-	// err := helpers.RenderPage(w, r, "host", nil, nil)
-	//	if err != nil {
-	//		printTemplateError(w, err)
-	//	}
-
 	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
 
 	var h models.Host
 
 	if id > 0 {
-		// get the host from the Database
+		// get the host from the database
 		host, err := repo.DB.GetHostByID(id)
 		if err != nil {
 			log.Println(err)
@@ -183,6 +177,7 @@ func (repo *DBRepo) PostHost(w http.ResponseWriter, r *http.Request) {
 		}
 		h = host
 	}
+
 	h.HostName = r.Form.Get("host_name")
 	h.CanonicalName = r.Form.Get("canonical_name")
 	h.URL = r.Form.Get("url")
@@ -199,7 +194,6 @@ func (repo *DBRepo) PostHost(w http.ResponseWriter, r *http.Request) {
 			log.Println(err)
 			return
 		}
-
 	} else {
 		newID, err := repo.DB.InsertHost(h)
 		if err != nil {
@@ -209,7 +203,8 @@ func (repo *DBRepo) PostHost(w http.ResponseWriter, r *http.Request) {
 		}
 		h.ID = newID
 	}
-	repo.App.Session.Put(r.Context(), "flash", "changes saved")
+
+	repo.App.Session.Put(r.Context(), "flash", "Changes saved")
 	http.Redirect(w, r, fmt.Sprintf("/admin/host/%d", h.ID), http.StatusSeeOther)
 }
 

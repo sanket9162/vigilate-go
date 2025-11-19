@@ -21,9 +21,9 @@ type DatabaseRepo interface {
 	DeleteToken(token string) error
 	CheckForToken(id int, token string) bool
 
-	// Host
+	/// hosts
 	InsertHost(h models.Host) (int, error)
 	GetHostByID(id int) (models.Host, error)
 	UpdateHost(h models.Host) error
-	AllHost() ([]models.Host, error)
+	AllHosts() ([]models.Host, error)
 }

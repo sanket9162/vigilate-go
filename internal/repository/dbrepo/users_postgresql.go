@@ -3,10 +3,11 @@ package dbrepo
 import (
 	"context"
 	"database/sql"
-	"github.com/sanket9162/vigilate/internal/models"
-	"golang.org/x/crypto/bcrypt"
 	"log"
 	"time"
+
+	"github.com/sanket9162/vigilate/internal/models"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // AllUsers returns all users

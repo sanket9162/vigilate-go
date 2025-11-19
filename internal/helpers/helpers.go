@@ -2,16 +2,17 @@ package helpers
 
 import (
 	"fmt"
-	"github.com/CloudyKit/jet/v6"
-	"github.com/justinas/nosurf"
-	"github.com/sanket9162/vigilate/internal/config"
-	"github.com/sanket9162/vigilate/internal/models"
-	"github.com/sanket9162/vigilate/internal/templates"
 	"log"
 	"math/rand"
 	"net/http"
 	"runtime/debug"
 	"time"
+
+	"github.com/CloudyKit/jet/v6"
+	"github.com/justinas/nosurf"
+	"github.com/sanket9162/vigilate/internal/config"
+	"github.com/sanket9162/vigilate/internal/models"
+	"github.com/sanket9162/vigilate/internal/templates"
 )
 
 const (

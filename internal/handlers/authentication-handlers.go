@@ -4,12 +4,13 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
-	"github.com/sanket9162/vigilate/internal/helpers"
-	"github.com/sanket9162/vigilate/internal/models"
 	"log"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/sanket9162/vigilate/internal/helpers"
+	"github.com/sanket9162/vigilate/internal/models"
 )
 
 // LoginScreen shows the home (login) screen

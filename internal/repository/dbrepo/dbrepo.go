@@ -2,6 +2,7 @@ package dbrepo
 
 import (
 	"database/sql"
+
 	"github.com/sanket9162/vigilate/internal/config"
 	"github.com/sanket9162/vigilate/internal/repository"
 )

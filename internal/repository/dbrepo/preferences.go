@@ -2,9 +2,10 @@ package dbrepo
 
 import (
 	"context"
-	"github.com/sanket9162/vigilate/internal/models"
 	"log"
 	"time"
+
+	"github.com/sanket9162/vigilate/internal/models"
 )
 
 // AllPreferences returns a slice of preferences

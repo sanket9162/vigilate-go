@@ -40,7 +40,7 @@ type Preference struct {
 	UpdatedAt  time.Time
 }
 
-// Host model
+// Host is the model for hosts
 type Host struct {
 	ID            int
 	HostName      string
@@ -53,10 +53,10 @@ type Host struct {
 	Active        int
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
-	HostServices  []HostServices
+	HostServices  []HostService
 }
 
-// Services model
+// Services is the model for services
 type Services struct {
 	ID          int
 	ServiceName string
@@ -66,17 +66,17 @@ type Services struct {
 	UpdatedAt   time.Time
 }
 
-// HostServices model
-type HostServices struct {
+// HostService is the model for host services
+type HostService struct {
 	ID             int
 	HostID         int
 	ServiceID      int
 	Active         int
-	Status         string
-	ScheduleUnit   string
 	ScheduleNumber int
+	ScheduleUnit   string
+	Status         string
 	LastCheck      time.Time
-	CreateAt       time.Time
+	CreatedAt      time.Time
 	UpdatedAt      time.Time
 	Service        Services
 }

@@ -1,4 +1,4 @@
- create_table("host_services") {
+create_table("host_services") {
     t.Column("id", "integer", {primary: true})
     t.Column("host_id", "integer", {})
     t.Column("service_id", "integer", {})
