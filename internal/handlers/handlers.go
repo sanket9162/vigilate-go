@@ -19,8 +19,10 @@ import (
 )
 
 // Repo is the repository
-var Repo *DBRepo
-var app *config.AppConfig
+var (
+	Repo *DBRepo
+	app  *config.AppConfig
+)
 
 // DBRepo is the db repo
 type DBRepo struct {
@@ -360,17 +362,22 @@ func (repo *DBRepo) ToggleServiceForHost(w http.ResponseWriter, r *http.Request)
 	err := r.ParseForm()
 	if err != nil {
 		log.Println(err)
-
 	}
 
+	var resp serviceJSON
+	resp.OK = true
+
 	hostID, _ := strconv.Atoi(r.Form.Get("host_id"))
-	serviceID, _ := strconv.Atoi(r.Form.Get("service_id"))	
+	serviceID, _ := strconv.Atoi(r.Form.Get("service_id"))
 	active, _ := strconv.Atoi(r.Form.Get("active"))
 
 	log.Println("Data:", hostID, serviceID, active)
 
-	var resp serviceJSON
-	resp.OK = true
+	err = repo.DB.UpdateHostServiceStats(hostID, serviceID, active)
+	if err != nil {
+		log.Println(err)
+		resp.OK = false
+	}
 
 	out, _ := json.MarshalIndent(resp, "", "")
 	w.Header().Set("Content-Type", "application/josn")

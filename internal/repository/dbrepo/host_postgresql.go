@@ -30,7 +30,6 @@ func (m *postgresDBRepo) InsertHost(h models.Host) (int, error) {
 		time.Now(),
 		time.Now(),
 	).Scan(&newID)
-
 	if err != nil {
 		log.Println(err)
 		return newID, err
@@ -77,7 +76,6 @@ func (m *postgresDBRepo) GetHostByID(id int) (models.Host, error) {
 		&h.CreatedAt,
 		&h.UpdatedAt,
 	)
-
 	if err != nil {
 		return h, err
 	}
@@ -107,7 +105,6 @@ func (m *postgresDBRepo) UpdateHost(h models.Host) error {
 		time.Now(),
 		h.ID,
 	)
-
 	if err != nil {
 		log.Println(err)
 		return err
@@ -162,4 +159,18 @@ func (m *postgresDBRepo) AllHosts() ([]models.Host, error) {
 	}
 
 	return hosts, nil
+}
+
+// UpdateHostServiceStats updates the active status of a host service
+func (m *postgresDBRepo) UpdateHostServiceStats(hostID, serviceID, active int) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	stmt := `update host_services set active = $1 where host_id = $2 and service_id = $3`
+
+	_, err := m.DB.ExecContext(ctx, stmt, active, hostID, serviceID)
+	if err != nil {
+		return err
+	}
+	return nil
 }
