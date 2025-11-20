@@ -28,4 +28,5 @@ type DatabaseRepo interface {
 	AllHosts() ([]models.Host, error)
 	UpdateHostServiceStats(hostID, serviceID, active int) error
 	GetAllServiceStatusConuts() (int, int, int, int, error)
+	GetServicesByStatus(status string) ([]models.HostService, error)
 }
