@@ -33,36 +33,60 @@ type jsonResp struct {
 func (repo *DBRepo) TestCheck(w http.ResponseWriter, r *http.Request) {
 	hostServiceID, _ := strconv.Atoi(chi.URLParam(r, "id"))
 	oldStatus := chi.URLParam(r, "oldStatus")
-
-	log.Println(hostServiceID, oldStatus)
+	okay := true
 
 	// get host service
 	hs, err := repo.DB.GetHostServiceByID(hostServiceID)
 	if err != nil {
 		log.Println(err)
 		return
+		okay = false
 	}
-
-	log.Println("service name is", hs.Service.ServiceName)
 
 	// get host?
 	h, err := repo.DB.GetHostByID(hs.HostID)
 	if err != nil {
 		log.Println(err)
 		return
+		okay = false
 	}
 
 	// test the service
 	newStatus, msg := repo.testServiceForHost(h, hs)
-	log.Println(newStatus, msg)
+
+	// update the host service in the database with status (if changed) and last check
+	hs.Status = newStatus
+	hs.LastCheck = time.Now()
+	hs.UpdatedAt = time.Now()
+
+	err = repo.DB.UpdateHostService(hs)
+	if err != nil {
+		log.Println(err)
+		okay = false
+	}
+
+	// broadcast service status change event
+
+	var resp jsonResp
 
 	// create json
+	if okay {
+		resp = jsonResp{
+			OK:            true,
+			Message:       msg,
+			ServiceID:     hs.ServiceID,
+			HostServiceId: hs.ID,
+			HostID:        hs.HostID,
+			OldStatus:     oldStatus,
+			NewStatus:     newStatus,
+			LastCheck:     time.Now(),
+		}
+	} else {
+		resp.OK = false
+		resp.Message = "Something went wrong"
+	}
 
 	// send json to client
-	resp := jsonResp{
-		OK:      true,
-		Message: "test message",
-	}
 
 	out, _ := json.MarshalIndent(resp, "", "     ")
 	w.Header().Set("Content-Type", "application/json")
@@ -70,8 +94,7 @@ func (repo *DBRepo) TestCheck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (repo *DBRepo) testServiceForHost(h models.Host, hs models.HostService) (string, string) {
-
-	var msg, newStatus string 
+	var msg, newStatus string
 
 	switch hs.ServiceID {
 	case HTTP:
@@ -80,11 +103,10 @@ func (repo *DBRepo) testServiceForHost(h models.Host, hs models.HostService) (st
 	}
 
 	return newStatus, msg
-
 }
 
 func testHTTPForHost(url string) (string, string) {
-	if strings.HasSuffix(url, "/"){
+	if strings.HasSuffix(url, "/") {
 		url = strings.TrimSuffix(url, "/")
 	}
 
