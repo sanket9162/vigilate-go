@@ -139,12 +139,14 @@ func setupApp() (*string, error) {
 	log.Println("Secure", *pusherSecure)
 
 	app.WsClient = wsClient
+	monitor := make(map[int]cron.EntryID)
+	app.MonitorMap = monitor
 
 	localZone, _ := time.LoadLocation("Local")
 	scheduler := cron.New(cron.WithLocation(localZone), cron.WithChain(
 		cron.DelayIfStillRunning(cron.DefaultLogger),
-		cron.Recover(cron.DefaultLogger), 
-		))
+		cron.Recover(cron.DefaultLogger),
+	))
 
 	app.Scheduler = scheduler
 	app.Scheduler.Start()
@@ -158,7 +160,7 @@ func setupApp() (*string, error) {
 
 // createDirIfNotExist creates a directory if it does not exist
 func createDirIfNotExist(path string) error {
-	const mode = 0755
+	const mode = 0o755
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		err := os.Mkdir(path, mode)
 		if err != nil {
