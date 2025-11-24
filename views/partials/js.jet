@@ -21,6 +21,10 @@
         warningAlert(data.message);
     })
 
+    publicChannel.bind("host-service-status-changed", function(data) {
+        successAlert(data.message)
+      })
+
     // thigns we want to look for 
     // - service goes down 
     // - service comes updateSystemPref
