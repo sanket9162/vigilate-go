@@ -49,14 +49,19 @@ func (repo *DBRepo) ScheduledCheck(hostServiceID int) {
 	// tests the service
 	newStatus, msg := repo.testServiceForHost(h, hs)
 
-	// if teh host service status has changeed, broadcast to all clients
+	hostServiceStatusChanged := false
 	if newStatus != hs.Status {
+		hostServiceStatusChanged = true
+	}
+
+	// if teh host service status has changeed, broadcast to all clients
+	if hostServiceStatusChanged {
 		data := make(map[string]string)
 		data["message"] = fmt.Sprintf("host service %s on %s has changed to %s", hs.Service.ServiceName, h.HostName, newStatus)
 
 		repo.broadcastMessage("public-channel", "host-service-status-changed", data)
-
 		// if appropiate, send email or sms message
+
 	}
 
 	// update host service record in db with status (if changed) and
@@ -68,6 +73,21 @@ func (repo *DBRepo) ScheduledCheck(hostServiceID int) {
 	if err != nil {
 		log.Println(err)
 		return
+	}
+
+	if hostServiceStatusChanged {
+		pending, healthy, warnging, problem, err := repo.DB.GetAllServiceStatusConuts()
+		if err != nil {
+			log.Println(err)
+			return
+		}
+
+		data := make(map[string]string)
+		data["healthy_count"] = strconv.Itoa(healthy)
+		data["pending_count"] = strconv.Itoa(pending)
+		data["problem_count"] = strconv.Itoa(problem)
+		data["warnging_count"] = strconv.Itoa(warnging)
+		repo.broadcastMessage("public-channel", "host-service-count-changed", data)
 	}
 
 	log.Println("New Status is", newStatus, "and msg is ", msg)
