@@ -14,26 +14,28 @@ import (
 )
 
 const (
-	HTTP           = 1
-	HTTPS          = 2
+	// HTTP is the unencrypted web service check
+	HTTP = 1
+	// HTTPS is the encrypted web service check
+	HTTPS = 2
+	// SSLCertificate is ssl certificate check
 	SSLCertificate = 3
 )
 
+// jsonResp describes the JSON response sent back to client
 type jsonResp struct {
 	OK            bool      `json:"ok"`
 	Message       string    `json:"message"`
-	ServiceID     int       `json:"sercice_id"`
-	HostServiceId int       `json:"host_service_id"`
+	ServiceID     int       `json:"service_id"`
+	HostServiceID int       `json:"host_service_id"`
 	HostID        int       `json:"host_id"`
-	OldStatus     string    `json:old_status`
-	NewStatus     string    `jons:"new_status"`
-	LastCheck     time.Time `json:last_check`
+	OldStatus     string    `json:"old_status"`
+	NewStatus     string    `json:"new_status"`
+	LastCheck     time.Time `json:"last_check"`
 }
 
 // ScheduledCheck performs a scheduled check on a host service by id
 func (repo *DBRepo) ScheduledCheck(hostServiceID int) {
-	log.Println("************ Running check for", hostServiceID)
-
 	hs, err := repo.DB.GetHostServiceByID(hostServiceID)
 	if err != nil {
 		log.Println(err)
@@ -55,7 +57,7 @@ func (repo *DBRepo) ScheduledCheck(hostServiceID int) {
 }
 
 func (repo *DBRepo) updateHostServiceStatusCount(h models.Host, hs models.HostService, newStatus, msg string) {
-	// update host service record in db with status (if changed) and
+	// update host service record in db with status and last check
 	hs.Status = newStatus
 	hs.LastCheck = time.Now()
 	err := repo.DB.UpdateHostService(hs)
@@ -64,7 +66,7 @@ func (repo *DBRepo) updateHostServiceStatusCount(h models.Host, hs models.HostSe
 		return
 	}
 
-	pending, healthy, warnging, problem, err := repo.DB.GetAllServiceStatusConuts()
+	pending, healthy, warning, problem, err := repo.DB.GetAllServiceStatusConuts()
 	if err != nil {
 		log.Println(err)
 		return
@@ -74,10 +76,8 @@ func (repo *DBRepo) updateHostServiceStatusCount(h models.Host, hs models.HostSe
 	data["healthy_count"] = strconv.Itoa(healthy)
 	data["pending_count"] = strconv.Itoa(pending)
 	data["problem_count"] = strconv.Itoa(problem)
-	data["warnging_count"] = strconv.Itoa(warnging)
+	data["warning_count"] = strconv.Itoa(warning)
 	repo.broadcastMessage("public-channel", "host-service-count-changed", data)
-
-	log.Println("New Status is", newStatus, "and msg is ", msg)
 }
 
 func (repo *DBRepo) broadcastMessage(channel, messageType string, data map[string]string) {
@@ -87,6 +87,7 @@ func (repo *DBRepo) broadcastMessage(channel, messageType string, data map[strin
 	}
 }
 
+// TestCheck manually tests a host service and sends JSON response
 func (repo *DBRepo) TestCheck(w http.ResponseWriter, r *http.Request) {
 	hostServiceID, _ := strconv.Atoi(chi.URLParam(r, "id"))
 	oldStatus := chi.URLParam(r, "oldStatus")
@@ -96,15 +97,13 @@ func (repo *DBRepo) TestCheck(w http.ResponseWriter, r *http.Request) {
 	hs, err := repo.DB.GetHostServiceByID(hostServiceID)
 	if err != nil {
 		log.Println(err)
-		return
 		okay = false
 	}
 
-	// get host?
+	// get host
 	h, err := repo.DB.GetHostByID(hs.HostID)
 	if err != nil {
 		log.Println(err)
-		return
 		okay = false
 	}
 
@@ -122,7 +121,7 @@ func (repo *DBRepo) TestCheck(w http.ResponseWriter, r *http.Request) {
 		okay = false
 	}
 
-	// broadcast service status change event
+	// broadcast service status changed event
 
 	var resp jsonResp
 
@@ -132,7 +131,7 @@ func (repo *DBRepo) TestCheck(w http.ResponseWriter, r *http.Request) {
 			OK:            true,
 			Message:       msg,
 			ServiceID:     hs.ServiceID,
-			HostServiceId: hs.ID,
+			HostServiceID: hs.ID,
 			HostID:        hs.HostID,
 			OldStatus:     oldStatus,
 			NewStatus:     newStatus,
@@ -144,12 +143,12 @@ func (repo *DBRepo) TestCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// send json to client
-
-	out, _ := json.MarshalIndent(resp, "", "     ")
+	out, _ := json.MarshalIndent(resp, "", "    ")
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(out)
 }
 
+// testServiceForHost tests a service for a host
 func (repo *DBRepo) testServiceForHost(h models.Host, hs models.HostService) (string, string) {
 	var msg, newStatus string
 
@@ -159,23 +158,37 @@ func (repo *DBRepo) testServiceForHost(h models.Host, hs models.HostService) (st
 		break
 	}
 
+	// broadcast to clients if appropriate
 	if hs.Status != newStatus {
-		data := make(map[string]string)
-		data["host_id"] = strconv.Itoa(hs.HostID)
-		data["host_service_id"] = strconv.Itoa(hs.ID)
-		data["host_name"] = h.HostName
-		data["service_name"] = hs.Service.ServiceName
-		data["icon"] = hs.Service.Icon
-		data["status"] = newStatus
-		data["message"] = fmt.Sprintf("%s on %s reports %s", hs.Service.ServiceName, h.HostName, newStatus)
-		data["last_check"] = time.Now().Format("2006-01-02 3:04:06 PM")
-
-		repo.broadcastMessage("public-channel", "host-service-status-changed", data)
+		repo.pushStatusChangedEvent(h, hs, newStatus)
 	}
 
-	// broadcast scheduled-changed-event
-	yearOne := time.Date(0001, 1, 1, 0, 0, 0, 1, time.UTC)
+	repo.pushScheduleChangedEvent(hs, newStatus)
+
+	// TODO - send email/sms if appropriate
+
+	return newStatus, msg
+}
+
+func (repo *DBRepo) pushStatusChangedEvent(h models.Host, hs models.HostService, newStatus string) {
 	data := make(map[string]string)
+	data["host_id"] = strconv.Itoa(hs.HostID)
+	data["host_service_id"] = strconv.Itoa(hs.ID)
+	data["host_name"] = h.HostName
+	data["service_name"] = hs.Service.ServiceName
+	data["icon"] = hs.Service.Icon
+	data["status"] = newStatus
+	data["message"] = fmt.Sprintf("%s on %s reports %s", hs.Service.ServiceName, h.HostName, newStatus)
+	data["last_check"] = time.Now().Format("2006-01-02 3:04:06 PM")
+
+	repo.broadcastMessage("public-channel", "host-service-status-changed", data)
+}
+
+func (repo *DBRepo) pushScheduleChangedEvent(hs models.HostService, newStatus string) {
+	// broadcast schedule-changed-event
+	yearOne := time.Date(0o001, 1, 1, 0, 0, 0, 1, time.UTC)
+	data := make(map[string]string)
+
 	data["host_service_id"] = strconv.Itoa(hs.ID)
 	data["service_id"] = strconv.Itoa(hs.ServiceID)
 	data["host_id"] = strconv.Itoa(hs.HostID)
@@ -183,20 +196,20 @@ func (repo *DBRepo) testServiceForHost(h models.Host, hs models.HostService) (st
 	if app.Scheduler.Entry(repo.App.MonitorMap[hs.ID]).Next.After(yearOne) {
 		data["next_run"] = repo.App.Scheduler.Entry(repo.App.MonitorMap[hs.ID]).Next.Format("2006-01-02 3:04:05 PM")
 	} else {
-		data["next-run"] = "Penging..."
+		data["next_run"] = "Pending..."
 	}
 	data["last_run"] = time.Now().Format("2006-01-02 3:04:05 PM")
 	data["host"] = hs.HostName
 	data["service"] = hs.Service.ServiceName
-	data["scheduled"] = fmt.Sprintf("@every %d%s", hs.ScheduleNumber, hs.ScheduleUnit)
+	data["schedule"] = fmt.Sprintf("@every %d%s", hs.ScheduleNumber, hs.ScheduleUnit)
 	data["status"] = newStatus
+	data["host_name"] = hs.HostName
 	data["icon"] = hs.Service.Icon
 
-	repo.broadcastMessage("public-channel", "scheduled-changed-event", data)
-
-	return newStatus, msg
+	repo.broadcastMessage("public-channel", "schedule-changed-event", data)
 }
 
+// testHTTPForHost tests HTTP service
 func testHTTPForHost(url string) (string, string) {
 	if strings.HasSuffix(url, "/") {
 		url = strings.TrimSuffix(url, "/")
@@ -206,7 +219,7 @@ func testHTTPForHost(url string) (string, string) {
 
 	resp, err := http.Get(url)
 	if err != nil {
-		return fmt.Sprintf("%s-%s", url, "error connecting"), "problem"
+		return fmt.Sprintf("%s - %s", url, "error connecting"), "problem"
 	}
 	defer resp.Body.Close()
 
@@ -214,5 +227,40 @@ func testHTTPForHost(url string) (string, string) {
 		return fmt.Sprintf("%s - %s", url, resp.Status), "problem"
 	}
 
-	return fmt.Sprintf("%s-%s", url, resp.Status), "healthy"
+	return fmt.Sprintf("%s - %s", url, resp.Status), "healthy"
 }
+
+func (repo *DBRepo) addToMonitorMap(hs models.HostService) {
+	if repo.App.PreferenceMap["monitoring_live"] == "1" {
+		var j job
+		j.HostServiceID = hs.ID
+		scheduleID, err := repo.App.Scheduler.AddJob(fmt.Sprintf("@every %d%s", hs.ScheduleNumber, hs.ScheduleUnit), j)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+
+		repo.App.MonitorMap[hs.ID] = scheduleID
+		data := make(map[string]string)
+		data["message"] = "scheduling"
+		data["host_service_id"] = strconv.Itoa(hs.ID)
+		data["next_run"] = "Pending..."
+		data["service"] = hs.Service.ServiceName
+		data["host"] = hs.HostName
+		data["last_run"] = hs.LastCheck.Format("2006-01-02 3:04:05 PM")
+		data["schedule"] = fmt.Sprintf("@every %d%s", hs.ScheduleNumber, hs.ScheduleUnit)
+
+		repo.broadcastMessage("public-channel", "schedule-changed-event", data)
+	}
+}
+
+func (repo *DBRepo) removeFromMonitorMap(hs models.HostService) {
+	if repo.App.PreferenceMap["monitoring_live"] == "1" {
+		repo.App.Scheduler.Remove(repo.App.MonitorMap[hs.ID])
+		data := make(map[string]string)
+		data["host_service_id"] = strconv.Itoa(hs.ID)
+		repo.broadcastMessage("public-channel", "schedule-item-removed-event", data)
+
+	}
+}
+

@@ -437,11 +437,11 @@ func (m *postgresDBRepo) GetServicesToMonitor() ([]models.HostService, error) {
 
 	rows, err := m.DB.QueryContext(ctx, query)
 	if err != nil {
-		log.Println(err)	
+		log.Println(err)
 	}
 	defer rows.Close()
 
-	for rows.Next(){
+	for rows.Next() {
 		var h models.HostService
 		err := rows.Scan(
 			&h.ID,
@@ -461,12 +461,57 @@ func (m *postgresDBRepo) GetServicesToMonitor() ([]models.HostService, error) {
 			&h.Service.CreatedAt,
 			&h.Service.UpdatedAt,
 			&h.HostName,
-			)
+		)
 		if err != nil {
 			log.Println(err)
 			return services, err
 		}
 		services = append(services, h)
 	}
-	return services, nil 
+	return services, nil
+}
+
+//GetHostServiceByIdServiceID gets a host service by host and service ID
+func (m *postgresDBRepo) GetHostServiceByIdServiceID(hostID, serviceID int) (models.HostService, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `
+		select hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_numberm, hs.schedule_unit, 
+			hs.last_check, hs.status, hs.created_at, hs.update_at, 
+			s.id, s.service_name, s.active, s.icon, s.created_at, s.updated_at, h.host_name
+		from 
+			host_services hs 
+			left join service s on (hs.service_id = s.id)
+			left join hosts h on (hs.host_id = h.id)
+		where
+			hs.host_id = $1 and hs.service_id = $2 `
+
+	var hs models.HostService
+
+	row := m.DB.QueryRowContext(ctx, query, hostID, serviceID)
+
+	err := row.Scan(
+		&hs.ID,
+		&hs.HostID,
+		&hs.ServiceID,
+		&hs.Active,
+		&hs.ScheduleNumber,
+		&hs.ScheduleUnit,
+		&hs.LastCheck,
+		&hs.Status,
+		&hs.CreatedAt,
+		&hs.UpdatedAt,
+		&hs.Service.ID,
+		&hs.Service.ServiceName,
+		&hs.Service.Active,
+		&hs.Service.Icon,
+		&hs.Service.CreatedAt,
+		&hs.Service.UpdatedAt,
+		&hs.HostName,
+	)
+	if err != nil {
+		return hs, err
+	}
+	return hs, nil
 }

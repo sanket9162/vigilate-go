@@ -393,6 +393,19 @@ func (repo *DBRepo) ToggleServiceForHost(w http.ResponseWriter, r *http.Request)
 		resp.OK = false
 	}
 
+	// broadcast
+	hs, _ := repo.DB.GetHostServiceByIdServiceID(hostID, serviceID)
+	h, _ := repo.DB.GetHostByID(hostID)
+
+	// add or remove host service from schedule
+	if active == 1 {
+		// add to schedule
+		repo.pushScheduleChangedEvent(hs, "pending")
+		repo.pushStatusChangedEvent(h, hs, "pending")
+		repo.addToMonitorMap(hs)
+	} else {
+		// remove from schedule
+	}
 	out, _ := json.MarshalIndent(resp, "", "")
 	w.Header().Set("Content-Type", "application/josn")
 	w.Write(out)
@@ -434,7 +447,7 @@ func (repo *DBRepo) ToggleMonitoring(w http.ResponseWriter, r *http.Request) {
 		// stop monitoring
 		log.Println("Turning monitoring off")
 		repo.App.PreferenceMap["monitoring_live"] = "0"
-		
+
 		// remove all items in map from schedule
 		for _, x := range repo.App.MonitorMap {
 			repo.App.Scheduler.Remove(x)
@@ -456,7 +469,6 @@ func (repo *DBRepo) ToggleMonitoring(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			log.Println(err)
 		}
-
 
 	}
 
