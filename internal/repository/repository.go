@@ -22,16 +22,18 @@ type DatabaseRepo interface {
 	DeleteToken(token string) error
 	CheckForToken(id int, token string) bool
 
-	/// hosts
+	// hosts
 	InsertHost(h models.Host) (int, error)
 	GetHostByID(id int) (models.Host, error)
 	UpdateHost(h models.Host) error
 	AllHosts() ([]models.Host, error)
-	UpdateHostServiceStats(hostID, serviceID, active int) error
-	GetAllServiceStatusConuts() (int, int, int, int, error)
+	UpdateHostServiceStatus(hostID, serviceID, active int) error
+	GetAllServiceStatusCounts() (int, int, int, int, error)
 	GetServicesByStatus(status string) ([]models.HostService, error)
 	GetHostServiceByID(id int) (models.HostService, error)
+	GetHostServiceByHostIDServiceID(hostID, serviceID int) (models.HostService, error)
 	UpdateHostService(hs models.HostService) error
 	GetServicesToMonitor() ([]models.HostService, error)
-	GetHostServiceByIdServiceID(hostID, serviceID int) (models.HostService, error)
+	GetAllEvents() ([]models.Event, error)
+	InsertEvent(e models.Event) error
 }

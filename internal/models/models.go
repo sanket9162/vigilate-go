@@ -2,9 +2,8 @@ package models
 
 import (
 	"errors"
-	"time"
-
 	"github.com/robfig/cron/v3"
+	"time"
 )
 
 var (
@@ -94,4 +93,17 @@ type Schedule struct {
 	LastRunFromHS time.Time
 	HostServiceID int
 	ScheduleText  string
+}
+
+// Event model
+type Event struct {
+	ID            int
+	EventType     string
+	HostServiceID int
+	HostID        int
+	ServiceName   string
+	HostName      string
+	Message       string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }

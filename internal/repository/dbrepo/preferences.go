@@ -62,14 +62,14 @@ func (m *postgresDBRepo) SetSystemPref(name, value string) error {
 	return nil
 }
 
-// updateSystemPref updates a system preference setting
+// UpdateSystemPref updates a system preference setting
 func (m *postgresDBRepo) UpdateSystemPref(name, value string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
 	query := `
 		update preferences set preference = $1, updated_at = $2 where name = $3
-	`
+		`
 
 	_, err := m.DB.ExecContext(ctx, query, value, time.Now(), name)
 	if err != nil {

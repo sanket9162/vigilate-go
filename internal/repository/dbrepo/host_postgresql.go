@@ -30,6 +30,7 @@ func (m *postgresDBRepo) InsertHost(h models.Host) (int, error) {
 		time.Now(),
 		time.Now(),
 	).Scan(&newID)
+
 	if err != nil {
 		log.Println(err)
 		return newID, err
@@ -38,8 +39,7 @@ func (m *postgresDBRepo) InsertHost(h models.Host) (int, error) {
 	// add host services and set to inactive
 	stmt := `
 		insert into host_services (host_id, service_id, active, schedule_number, schedule_unit,
-		status, created_at, updated_at) values ($1, 1, 0, 3, 'm', 'pending', $2, $3)
-`
+		status, created_at, updated_at) values ($1, 1, 0, 3, 'm', 'pending', $2, $3)`
 
 	_, err = m.DB.ExecContext(ctx, stmt, newID, time.Now(), time.Now())
 	if err != nil {
@@ -49,41 +49,16 @@ func (m *postgresDBRepo) InsertHost(h models.Host) (int, error) {
 	return newID, nil
 }
 
-func (m *postgresDBRepo) GetAllServiceStatusConuts() (int, int, int, int, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-
-	query := `
-		select
-			(select count(id) from host_services where active = 1 and status = 'pending') as pending,
-			(select count(id) from host_services where active = 1 and status = 'healthy') as healthy,
-			(select count(id) from host_services where active = 1 and status = 'warning') as warning,
-			(select count(id) from host_services where active = 1 and status = 'problem') as problem `
-
-	var pending, healthy, warning, problem int
-
-	row := m.DB.QueryRowContext(ctx, query)
-	err := row.Scan(
-		&pending,
-		&healthy,
-		&warning,
-		&problem,
-	)
-	if err != nil {
-		return 0, 0, 0, 0, err
-	}
-	return pending, healthy, warning, problem, nil
-}
-
 // GetHostByID gets a host by id and returns models.Host
 func (m *postgresDBRepo) GetHostByID(id int) (models.Host, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
 	query := `
-		select id, host_name, canonical_name, url, ip, ipv6, location, os, active, created_at, updated_at
-		from hosts where id = $1
-`
+		select 
+			id, host_name, canonical_name, url, ip, ipv6, location, os, active, created_at, updated_at
+		from 
+			hosts where id = $1`
 
 	row := m.DB.QueryRowContext(ctx, query, id)
 
@@ -102,19 +77,22 @@ func (m *postgresDBRepo) GetHostByID(id int) (models.Host, error) {
 		&h.CreatedAt,
 		&h.UpdatedAt,
 	)
+
 	if err != nil {
 		return h, err
 	}
 
-	// get all services for GetHostByID(
-	query = `select hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_number, hs.schedule_unit, 
-			hs.last_check, hs.status, hs.created_at, hs.updated_at, 
-			s.id, s.service_name, s.active, s.icon, s.created_at, s.updated_at
-		from 
-			host_services hs 
-			left join services s on (s.id = hs.service_id)
-		where
-			host_id = $1`
+	// get all services for host
+	query = `
+			select 
+				hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_number, hs.schedule_unit, 
+				hs.last_check, hs.status, hs.created_at, hs.updated_at,
+				s.id, s.service_name, s.active, s.icon, s.created_at, s.updated_at
+			from 
+				host_services hs
+				left join services s on (s.id = hs.service_id)
+			where
+				host_id = $1`
 
 	rows, err := m.DB.QueryContext(ctx, query, h.ID)
 	if err != nil {
@@ -126,7 +104,7 @@ func (m *postgresDBRepo) GetHostByID(id int) (models.Host, error) {
 	var hostServices []models.HostService
 	for rows.Next() {
 		var hs models.HostService
-		err = rows.Scan(
+		err := rows.Scan(
 			&hs.ID,
 			&hs.HostID,
 			&hs.ServiceID,
@@ -150,6 +128,7 @@ func (m *postgresDBRepo) GetHostByID(id int) (models.Host, error) {
 		}
 		hostServices = append(hostServices, hs)
 	}
+
 	h.HostServices = hostServices
 
 	return h, nil
@@ -161,9 +140,13 @@ func (m *postgresDBRepo) UpdateHost(h models.Host) error {
 	defer cancel()
 
 	stmt := `
-		update hosts set host_name = $1, canonical_name = $2, url = $3, ip = $4, ipv6 = $5, os = $6,
-		active = $7, location = $8, updated_at = $9 where id = $10
-`
+			update 
+    			hosts 
+			set 
+			    host_name = $1, canonical_name = $2, url = $3, ip = $4, ipv6 = $5, os = $6,
+				active = $7, location = $8, updated_at = $9 
+			where 
+			    id = $10`
 
 	_, err := m.DB.ExecContext(ctx, stmt,
 		h.HostName,
@@ -177,6 +160,7 @@ func (m *postgresDBRepo) UpdateHost(h models.Host) error {
 		time.Now(),
 		h.ID,
 	)
+
 	if err != nil {
 		log.Println(err)
 		return err
@@ -185,15 +169,46 @@ func (m *postgresDBRepo) UpdateHost(h models.Host) error {
 	return nil
 }
 
+func (m *postgresDBRepo) GetAllServiceStatusCounts() (int, int, int, int, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `
+	select 
+		(select count(id) from host_services where active = 1 and status = 'pending') as pending,
+		(select count(id) from host_services where active = 1 and status = 'healthy') as healthy,
+		(select count(id) from host_services where active = 1 and status = 'warning') as warning,
+		(select count(id) from host_services where active = 1 and status = 'problem') as problem`
+
+	var pending, healthy, warning, problem int
+
+	row := m.DB.QueryRowContext(ctx, query)
+	err := row.Scan(
+		&pending,
+		&healthy,
+		&warning,
+		&problem,
+	)
+	if err != nil {
+		return 0, 0, 0, 0, err
+	}
+
+	return pending, healthy, warning, problem, nil
+}
+
 // AllHosts returns a slice of hosts
 func (m *postgresDBRepo) AllHosts() ([]models.Host, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
 	query := `
-		select id, host_name, canonical_name, url, ip, ipv6, location, os,
-		active, created_at, updated_at from hosts order by host_name
-`
+			select 
+       			id, host_name, canonical_name, url, ip, ipv6, location, os,
+				active, created_at, updated_at 
+			from 
+			     hosts 
+			order by 
+				host_name`
 
 	rows, err := m.DB.QueryContext(ctx, query)
 	if err != nil {
@@ -223,15 +238,17 @@ func (m *postgresDBRepo) AllHosts() ([]models.Host, error) {
 			return nil, err
 		}
 
-		// get all sercices for host
-		serviceQuery := `select hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_number, hs.schedule_unit, 
-			hs.last_check, hs.status, hs.created_at, hs.updated_at, 
-			s.id, s.service_name, s.active, s.icon, s.created_at, s.updated_at
-		from 
-			host_services hs 
-			left join services s on (s.id = hs.service_id)
-		where
-			host_id = $1`
+		// get all services for host
+		serviceQuery := `
+			select 
+				hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_number, hs.schedule_unit, 
+				hs.last_check, hs.status, hs.created_at, hs.updated_at,
+				s.id, s.service_name, s.active, s.icon, s.created_at, s.updated_at
+			from 
+				host_services hs
+				left join services s on (s.id = hs.service_id)
+			where
+				host_id = $1`
 
 		serviceRows, err := m.DB.QueryContext(ctx, serviceQuery, h.ID)
 		if err != nil {
@@ -268,7 +285,6 @@ func (m *postgresDBRepo) AllHosts() ([]models.Host, error) {
 			hostServices = append(hostServices, hs)
 			serviceRows.Close()
 		}
-
 		h.HostServices = hostServices
 		hosts = append(hosts, h)
 	}
@@ -281,8 +297,8 @@ func (m *postgresDBRepo) AllHosts() ([]models.Host, error) {
 	return hosts, nil
 }
 
-// UpdateHostServiceStats updates the active status of a host service
-func (m *postgresDBRepo) UpdateHostServiceStats(hostID, serviceID, active int) error {
+// UpdateHostServiceStatus updates the active status of a host service
+func (m *postgresDBRepo) UpdateHostServiceStatus(hostID, serviceID, active int) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
@@ -301,12 +317,12 @@ func (m *postgresDBRepo) UpdateHostService(hs models.HostService) error {
 	defer cancel()
 
 	stmt := `update 
-			host_services set
-				host_id = $1, service_id = $2, active = $3, 
-				schedule_number = $4, schedule_unit = $5, last_check = $6,
-				status = $7, updated_at = $8
-			where
-				id = $9`
+    			host_services set
+    				host_id = $1, service_id = $2, active = $3,
+				  	schedule_number = $4, schedule_unit = $5, 
+				  	last_check = $6, status = $7, updated_at = $8
+				where 
+					id = $9`
 
 	_, err := m.DB.ExecContext(ctx, stmt,
 		hs.HostID,
@@ -325,6 +341,7 @@ func (m *postgresDBRepo) UpdateHostService(hs models.HostService) error {
 	return nil
 }
 
+// GetServicesByStatus returns all active services with a given status
 func (m *postgresDBRepo) GetServicesByStatus(status string) ([]models.HostService, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -341,7 +358,8 @@ func (m *postgresDBRepo) GetServicesByStatus(status string) ([]models.HostServic
 		where
 			status = $1
 			and hs.active = 1
-		order by host_name, service_name`
+		order by 
+			 host_name, service_name`
 
 	var services []models.HostService
 
@@ -354,7 +372,7 @@ func (m *postgresDBRepo) GetServicesByStatus(status string) ([]models.HostServic
 	for rows.Next() {
 		var h models.HostService
 
-		rows.Scan(
+		err := rows.Scan(
 			&h.ID,
 			&h.HostID,
 			&h.ServiceID,
@@ -371,23 +389,29 @@ func (m *postgresDBRepo) GetServicesByStatus(status string) ([]models.HostServic
 		if err != nil {
 			return nil, err
 		}
+
 		services = append(services, h)
 	}
+
 	return services, nil
 }
 
+// GetHostServiceByID gets a host service by id
 func (m *postgresDBRepo) GetHostServiceByID(id int) (models.HostService, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
 	query := `
-		select hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_number, hs.schedule_unit,
-			hs.last_check, hs.Status, hs.created_at, hs.updated_at, s.id, s.service_name, s.active,
-			s.icon, s.created_at, s.updated_at, h.host_name
-		from host_services hs 
+		select hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_number,
+			hs.schedule_unit, hs.last_check, hs.status, hs.created_at, hs.updated_at,
+			s.id, s.service_name, s.active, s.icon, s.created_at, s.updated_at, h.host_name
+
+		from host_services hs
 		left join services s on (hs.service_id = s.id)
-		left join hosts h on (hs.host_id = hs.id)
-		where hs.id = $1`
+		left join hosts h on (hs.host_id = h.id)
+
+		where hs.id = $1
+`
 
 	var hs models.HostService
 
@@ -409,9 +433,10 @@ func (m *postgresDBRepo) GetHostServiceByID(id int) (models.HostService, error) 
 		&hs.Service.Active,
 		&hs.Service.Icon,
 		&hs.Service.CreatedAt,
-		&hs.UpdatedAt,
+		&hs.Service.UpdatedAt,
 		&hs.HostName,
 	)
+
 	if err != nil {
 		log.Println(err)
 		return hs, err
@@ -420,17 +445,22 @@ func (m *postgresDBRepo) GetHostServiceByID(id int) (models.HostService, error) 
 	return hs, nil
 }
 
+// GetServicesToMonitor gets all host services we want to monitor
 func (m *postgresDBRepo) GetServicesToMonitor() ([]models.HostService, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	query := `select hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_number, hs.schedule_unit,
-			hs.last_check, hs.Status, hs.created_at, hs.updated_at, s.id, s.service_name, s.active,
-			s.icon, s.created_at, s.updated_at, h.host_name
-		from host_services hs 
-		left join services s on (hs.service_id = s.id)
-		left join hosts h on (h.id = hs.host_id)
-		where h.active = 1
+	query := `
+		select hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_number,
+			hs.schedule_unit, hs.last_check, hs.status, hs.created_at, hs.updated_at,
+			s.id, s.service_name, s.active, s.icon, s.created_at, s.updated_at,
+			h.host_name
+		from 
+		     host_services hs
+			left join services s on (hs.service_id = s.id)
+			left join hosts h on (h.id = hs.host_id)
+		where
+			h.active = 1
 			and hs.active = 1`
 
 	var services []models.HostService
@@ -468,24 +498,26 @@ func (m *postgresDBRepo) GetServicesToMonitor() ([]models.HostService, error) {
 		}
 		services = append(services, h)
 	}
+
 	return services, nil
 }
 
-//GetHostServiceByIdServiceID gets a host service by host and service ID
-func (m *postgresDBRepo) GetHostServiceByIdServiceID(hostID, serviceID int) (models.HostService, error) {
+// GetHostServiceByHostIDServiceID gets a host service by host id and service id
+func (m *postgresDBRepo) GetHostServiceByHostIDServiceID(hostID, serviceID int) (models.HostService, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
 	query := `
-		select hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_numberm, hs.schedule_unit, 
-			hs.last_check, hs.status, hs.created_at, hs.update_at, 
+		select hs.id, hs.host_id, hs.service_id, hs.active, hs.schedule_number,
+			hs.schedule_unit, hs.last_check, hs.status, hs.created_at, hs.updated_at,
 			s.id, s.service_name, s.active, s.icon, s.created_at, s.updated_at, h.host_name
-		from 
-			host_services hs 
-			left join service s on (hs.service_id = s.id)
-			left join hosts h on (hs.host_id = h.id)
-		where
-			hs.host_id = $1 and hs.service_id = $2 `
+
+		from host_services hs
+		left join services s on (hs.service_id = s.id)
+		left join hosts h on (hs.host_id = h.id)
+
+		where hs.host_id = $1 and hs.service_id = $2
+`
 
 	var hs models.HostService
 
@@ -510,8 +542,78 @@ func (m *postgresDBRepo) GetHostServiceByIdServiceID(hostID, serviceID int) (mod
 		&hs.Service.UpdatedAt,
 		&hs.HostName,
 	)
+
 	if err != nil {
+		log.Println(err)
 		return hs, err
 	}
+
 	return hs, nil
+}
+
+// InsertEvent inserts an event into the database
+func (m *postgresDBRepo) InsertEvent(e models.Event) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	stmt := `
+		insert into events (host_service_id, event_type, host_id, service_name, host_name,
+			message, created_at, updated_at)
+		values
+			($1, $2, $3, $4, $5, $6, $7, $8)`
+
+	_, err := m.DB.ExecContext(ctx, stmt,
+		e.HostServiceID,
+		e.EventType,
+		e.HostID,
+		e.ServiceName,
+		e.HostName,
+		e.Message,
+		time.Now(),
+		time.Now(),
+	)
+
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// GetAllEvents gets all events
+func (m *postgresDBRepo) GetAllEvents() ([]models.Event, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	query := `select id, event_type, host_service_id, host_id, service_name, host_name,
+			message, created_at, updated_at from events order by created_at`
+
+	var events []models.Event
+
+	rows, err := m.DB.QueryContext(ctx, query)
+	if err != nil {
+		return events, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var ev models.Event
+		err := rows.Scan(
+			&ev.ID,
+			&ev.EventType,
+			&ev.HostServiceID,
+			&ev.HostID,
+			&ev.ServiceName,
+			&ev.HostName,
+			&ev.Message,
+			&ev.CreatedAt,
+			&ev.UpdatedAt,
+		)
+		if err != nil {
+			return events, err
+		}
+		events = append(events, ev)
+	}
+
+	return events, nil
 }

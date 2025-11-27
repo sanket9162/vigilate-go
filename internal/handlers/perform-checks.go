@@ -54,6 +54,7 @@ func (repo *DBRepo) ScheduledCheck(hostServiceID int) {
 	if newStatus != hs.Status {
 		repo.updateHostServiceStatusCount(h, hs, newStatus, msg)
 	}
+
 }
 
 func (repo *DBRepo) updateHostServiceStatusCount(h models.Host, hs models.HostService, newStatus, msg string) {
@@ -66,7 +67,7 @@ func (repo *DBRepo) updateHostServiceStatusCount(h models.Host, hs models.HostSe
 		return
 	}
 
-	pending, healthy, warning, problem, err := repo.DB.GetAllServiceStatusConuts()
+	pending, healthy, warning, problem, err := repo.DB.GetAllServiceStatusCounts()
 	if err != nil {
 		log.Println(err)
 		return
@@ -110,9 +111,8 @@ func (repo *DBRepo) TestCheck(w http.ResponseWriter, r *http.Request) {
 	// test the service
 	newStatus, msg := repo.testServiceForHost(h, hs)
 
-
 	// broadcast service status changed event
-	if newStatus != hs.Status{
+	if newStatus != hs.Status {
 		repo.pushStatusChangedEvent(h, hs, newStatus)
 	}
 
@@ -126,7 +126,6 @@ func (repo *DBRepo) TestCheck(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 		okay = false
 	}
-
 
 	var resp jsonResp
 
@@ -166,6 +165,22 @@ func (repo *DBRepo) testServiceForHost(h models.Host, hs models.HostService) (st
 	// broadcast to clients if appropriate
 	if hs.Status != newStatus {
 		repo.pushStatusChangedEvent(h, hs, newStatus)
+
+		// save event
+		event := models.Event{
+			EventType:     newStatus,
+			HostServiceID: hs.ID,
+			HostID:        h.ID,
+			ServiceName:   hs.Service.ServiceName,
+			HostName:      hs.HostName,
+			Message:       msg,
+			CreatedAt:     time.Now(),
+			UpdatedAt:     time.Now(),
+		}
+		err := repo.DB.InsertEvent(event)
+		if err != nil {
+			log.Println(err)
+		}
 	}
 
 	repo.pushScheduleChangedEvent(hs, newStatus)
@@ -191,7 +206,7 @@ func (repo *DBRepo) pushStatusChangedEvent(h models.Host, hs models.HostService,
 
 func (repo *DBRepo) pushScheduleChangedEvent(hs models.HostService, newStatus string) {
 	// broadcast schedule-changed-event
-	yearOne := time.Date(0o001, 1, 1, 0, 0, 0, 1, time.UTC)
+	yearOne := time.Date(0001, 1, 1, 0, 0, 0, 1, time.UTC)
 	data := make(map[string]string)
 
 	data["host_service_id"] = strconv.Itoa(hs.ID)
@@ -268,4 +283,3 @@ func (repo *DBRepo) removeFromMonitorMap(hs models.HostService) {
 
 	}
 }
-

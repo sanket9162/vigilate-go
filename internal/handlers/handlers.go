@@ -19,10 +19,8 @@ import (
 )
 
 // Repo is the repository
-var (
-	Repo *DBRepo
-	app  *config.AppConfig
-)
+var Repo *DBRepo
+var app *config.AppConfig
 
 // DBRepo is the db repo
 type DBRepo struct {
@@ -46,7 +44,7 @@ func NewPostgresqlHandlers(db *driver.DB, a *config.AppConfig) *DBRepo {
 
 // AdminDashboard displays the dashboard
 func (repo *DBRepo) AdminDashboard(w http.ResponseWriter, r *http.Request) {
-	pending, healthy, warning, problem, err := repo.DB.GetAllServiceStatusConuts()
+	pending, healthy, warning, problem, err := repo.DB.GetAllServiceStatusCounts()
 	if err != nil {
 		log.Println(err)
 		return
@@ -63,7 +61,6 @@ func (repo *DBRepo) AdminDashboard(w http.ResponseWriter, r *http.Request) {
 		log.Println(err)
 		return
 	}
-
 	vars.Set("hosts", allHosts)
 
 	err = helpers.RenderPage(w, r, "dashboard", vars, nil)
@@ -74,7 +71,16 @@ func (repo *DBRepo) AdminDashboard(w http.ResponseWriter, r *http.Request) {
 
 // Events displays the events page
 func (repo *DBRepo) Events(w http.ResponseWriter, r *http.Request) {
-	err := helpers.RenderPage(w, r, "events", nil, nil)
+	events, err := repo.DB.GetAllEvents()
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	data := make(jet.VarMap)
+	data.Set("events", events)
+
+	err = helpers.RenderPage(w, r, "events", data, nil)
 	if err != nil {
 		printTemplateError(w, err)
 	}
@@ -253,13 +259,11 @@ func (repo *DBRepo) OneUser(w http.ResponseWriter, r *http.Request) {
 	vars := make(jet.VarMap)
 
 	if id > 0 {
-
 		u, err := repo.DB.GetUserById(id)
 		if err != nil {
 			ClientError(w, r, http.StatusBadRequest)
 			return
 		}
-
 		vars.Set("user", u)
 	} else {
 		var u models.User
@@ -372,6 +376,7 @@ type serviceJSON struct {
 	OK bool `json:"ok"`
 }
 
+// ToggleServiceForHost turns a host service on or off (active or inactive)
 func (repo *DBRepo) ToggleServiceForHost(w http.ResponseWriter, r *http.Request) {
 	err := r.ParseForm()
 	if err != nil {
@@ -385,32 +390,31 @@ func (repo *DBRepo) ToggleServiceForHost(w http.ResponseWriter, r *http.Request)
 	serviceID, _ := strconv.Atoi(r.Form.Get("service_id"))
 	active, _ := strconv.Atoi(r.Form.Get("active"))
 
-	log.Println("Data:", hostID, serviceID, active)
-
-	err = repo.DB.UpdateHostServiceStats(hostID, serviceID, active)
+	err = repo.DB.UpdateHostServiceStatus(hostID, serviceID, active)
 	if err != nil {
 		log.Println(err)
 		resp.OK = false
 	}
 
 	// broadcast
-	hs, _ := repo.DB.GetHostServiceByIdServiceID(hostID, serviceID)
+	hs, _ := repo.DB.GetHostServiceByHostIDServiceID(hostID, serviceID)
 	h, _ := repo.DB.GetHostByID(hostID)
 
-	// add or remove host service from schedule
+	// add or remove from schedule
 	if active == 1 {
-		// add to schedule
 		repo.pushScheduleChangedEvent(hs, "pending")
 		repo.pushStatusChangedEvent(h, hs, "pending")
 		repo.addToMonitorMap(hs)
 	} else {
-		// remove from schedule
+		repo.removeFromMonitorMap(hs)
 	}
-	out, _ := json.MarshalIndent(resp, "", "")
-	w.Header().Set("Content-Type", "application/josn")
+
+	out, _ := json.MarshalIndent(resp, "", "    ")
+	w.Header().Set("Content-Type", "application/json")
 	w.Write(out)
 }
 
+// SetSystemPref sets a given system preference to supplied value, and returns JSON response
 func (repo *DBRepo) SetSystemPref(w http.ResponseWriter, r *http.Request) {
 	prefName := r.PostForm.Get("pref_name")
 	prefValue := r.PostForm.Get("pref_value")
@@ -427,25 +431,24 @@ func (repo *DBRepo) SetSystemPref(w http.ResponseWriter, r *http.Request) {
 
 	repo.App.PreferenceMap["monitoring_live"] = prefValue
 
-	out, _ := json.MarshalIndent(resp, "", "  ")
-	w.Header().Set("content-Type", "application/json")
+	out, _ := json.MarshalIndent(resp, "", "   ")
+
+	w.Header().Set("Content-Type", "application/json")
 	w.Write(out)
+
 }
 
 // ToggleMonitoring turns monitoring on and off
 func (repo *DBRepo) ToggleMonitoring(w http.ResponseWriter, r *http.Request) {
 	enabled := r.PostForm.Get("enabled")
-	log.Println(enabled)
 
 	if enabled == "1" {
 		// start monitoring
-		log.Println("Turning monitoring on")
 		repo.App.PreferenceMap["monitoring_live"] = "1"
 		repo.StartMonitoring()
 		repo.App.Scheduler.Start()
 	} else {
 		// stop monitoring
-		log.Println("Turning monitoring off")
 		repo.App.PreferenceMap["monitoring_live"] = "0"
 
 		// remove all items in map from schedule
@@ -458,11 +461,13 @@ func (repo *DBRepo) ToggleMonitoring(w http.ResponseWriter, r *http.Request) {
 			delete(repo.App.MonitorMap, k)
 		}
 
-		// delete all entries from schedule, to  be sure
+		// delete all entries from schedule, to be sure
 		for _, i := range repo.App.Scheduler.Entries() {
 			repo.App.Scheduler.Remove(i.ID)
 		}
+
 		repo.App.Scheduler.Stop()
+
 		data := make(map[string]string)
 		data["message"] = "Monitoring is off!"
 		err := app.WsClient.Trigger("public-channel", "app-stopping", data)
@@ -475,7 +480,7 @@ func (repo *DBRepo) ToggleMonitoring(w http.ResponseWriter, r *http.Request) {
 	var resp jsonResp
 	resp.OK = true
 
-	out, _ := json.MarshalIndent(resp, "", "  ")
+	out, _ := json.MarshalIndent(resp, "", "   ")
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Write(out)

@@ -11,16 +11,17 @@ import (
 	"github.com/sanket9162/vigilate/internal/models"
 )
 
+// ByHost allows us to sort by host
 type ByHost []models.Schedule
 
-//Len 
-func (a ByHost) Len() int {return len(a)}
+// Len is used to sort by host
+func (a ByHost) Len() int { return len(a) }
 
-// Less is used to sort by host 
-func (a ByHost) Less (i, j int) bool{ return a[i].Host < a[j].Host}
+// Less is used to sort by host
+func (a ByHost) Less(i, j int) bool { return a[i].Host < a[j].Host }
 
-// swap is used to sort by host
-func (a ByHost) Swap (i, j int) {a[i], a[j] = a[j], a[i]}
+// Swap is used to sort by host
+func (a ByHost) Swap(i, j int) { a[i], a[j] = a[j], a[i] }
 
 // ListEntries lists schedule entries
 func (repo *DBRepo) ListEntries(w http.ResponseWriter, r *http.Request) {
@@ -28,10 +29,9 @@ func (repo *DBRepo) ListEntries(w http.ResponseWriter, r *http.Request) {
 
 	for k, v := range repo.App.MonitorMap {
 		var item models.Schedule
-
 		item.ID = k
 		item.EntryID = v
-		item.Entry = repo.App.Scheduler.Entry(v)
+		item.Entry = app.Scheduler.Entry(v)
 		hs, err := repo.DB.GetHostServiceByID(k)
 		if err != nil {
 			log.Println(err)
@@ -41,16 +41,14 @@ func (repo *DBRepo) ListEntries(w http.ResponseWriter, r *http.Request) {
 		item.LastRunFromHS = hs.LastCheck
 		item.Host = hs.HostName
 		item.Service = hs.Service.ServiceName
-		items = append(items, item) 
+		items = append(items, item)
 	}
 
-	// sort the slice 
+	// sort the slice
 	sort.Sort(ByHost(items))
 
 	data := make(jet.VarMap)
 	data.Set("items", items)
-
-
 
 	err := helpers.RenderPage(w, r, "schedule", data, nil)
 	if err != nil {
